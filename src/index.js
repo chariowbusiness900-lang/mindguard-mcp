@@ -67,6 +67,100 @@ export default {
 
     const store = await getStore();
 
+    // 0bis. Status API + page (SaaS monitoring)
+    if (url.pathname === "/api/status" && request.method === "GET") {
+      const t0 = Date.now();
+      let kvOk = false, usage = { month: new Date().toISOString().slice(0,7), count: 0 };
+      try {
+        const u = await store.get('usage_mois');
+        if (u && u.month === usage.month) usage = u;
+        kvOk = true;
+      } catch (e) { kvOk = false; }
+      const kvLatencyMs = Date.now() - t0;
+      return jsonRes({
+        status: "operational",
+        version: "3.0.0",
+        kv: kvOk ? "bound" : "fallback-memory",
+        kvLatencyMs,
+        usage,
+        endpoints: {
+          mcp: "https://mindguard.chariowbusiness900.workers.dev/mcp",
+          sse: "https://mindguard.chariowbusiness900.workers.dev/sse",
+          memory: "https://mindguard.chariowbusiness900.workers.dev/memory"
+        },
+        time: new Date().toISOString()
+      });
+    }
+
+    if (url.pathname === "/status" && request.method === "GET") {
+      const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MindGuard — Statut</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background:#05050a; font-family:'Outfit',sans-serif; color:#fff; display:flex; justify-content:center; align-items:center; min-height:100vh; padding:20px; }
+        .container { max-width:760px; width:100%; background:linear-gradient(135deg,#0b0f19 0%,#1a102f 100%); border:2px solid #00ffcc; box-shadow:0 0 60px rgba(0,255,204,.25); border-radius:20px; padding:40px; }
+        .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; border-bottom:1px solid rgba(255,255,255,.1); padding-bottom:20px; }
+        h1 { font-size:32px; font-weight:900; background:linear-gradient(90deg,#fff 30%,#00ffcc 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+        .badge { background:rgba(0,255,204,.15); color:#00ffcc; border:1px solid #00ffcc; padding:6px 16px; font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:700; border-radius:6px; text-transform:uppercase; }
+        .badge.down { color:#ff007f; border-color:#ff007f; background:rgba(255,0,127,.15); }
+        .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:24px; }
+        .card { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.1); padding:22px; border-radius:12px; }
+        .card h3 { color:#00ffcc; font-family:'JetBrains Mono',monospace; font-size:13px; text-transform:uppercase; letter-spacing:1px; margin-bottom:10px; }
+        .big { font-size:30px; font-weight:900; font-family:'JetBrains Mono',monospace; }
+        .mut { color:#a0aec0; font-size:13px; margin-top:6px; font-family:'JetBrains Mono',monospace; }
+        a.btnlink { display:inline-block; margin-top:10px; color:#05050a; background:linear-gradient(135deg,#00ffcc,#00bfff); padding:10px 18px; border-radius:8px; font-weight:800; text-decoration:none; }
+        .footer { text-align:center; font-size:13px; color:#ff007f; font-family:'JetBrains Mono',monospace; margin-top:24px; border-top:1px solid rgba(255,255,255,.1); padding-top:16px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div><h1>MindGuard — Statut</h1><p style="color:#a0aec0;font-size:14px;margin-top:4px">Supervision du serveur MCP en temps réel</p></div>
+            <div class="badge" id="badge">VÉRIFICATION…</div>
+        </div>
+        <div class="grid">
+            <div class="card"><h3>Version</h3><div class="big" id="ver">—</div><div class="mut">Serveur MCP</div></div>
+            <div class="card"><h3>Latence KV</h3><div class="big" id="lat">—</div><div class="mut">aller-retour mémoire</div></div>
+            <div class="card"><h3>Appels ce mois</h3><div class="big" id="use">—</div><div class="mut" id="mois">—</div></div>
+            <div class="card"><h3>Mémoire</h3><div class="big" id="kv">—</div><div class="mut">KV persistant</div></div>
+        </div>
+        <p class="mut" id="ts" style="text-align:center"></p>
+        <div style="text-align:center"><a class="btnlink" href="/">← Dashboard MCP</a></div>
+        <div class="footer">CHARIOWBUSINESS &bull; GITHUB: @chariowbusiness900-lang</div>
+    </div>
+    <script>
+    async function refresh(){
+      try {
+        const t0 = performance.now();
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        const data = await res.json();
+        const lat = Math.round(performance.now() - t0);
+        document.getElementById('badge').textContent = data.status === 'operational' ? '🟢 OPÉRATIONNEL' : '🔴 INDISPONIBLE';
+        document.getElementById('badge').classList.toggle('down', data.status !== 'operational');
+        document.getElementById('ver').textContent = data.version;
+        document.getElementById('lat').textContent = lat + ' ms';
+        document.getElementById('use').textContent = data.usage.count;
+        document.getElementById('mois').textContent = 'mois ' + data.usage.month;
+        document.getElementById('kv').textContent = data.kv === 'bound' ? 'KV ✓' : 'RAM !';
+        document.getElementById('ts').textContent = 'Dernière vérification : ' + new Date(data.time).toLocaleString();
+      } catch (e) {
+        document.getElementById('badge').textContent = '🔴 INDISPONIBLE';
+        document.getElementById('badge').classList.add('down');
+      }
+    }
+    refresh(); setInterval(refresh, 30000);
+    </script>
+</body>
+</html>`;
+      return new Response(html, { headers: { "Content-Type": "text/html;charset=UTF-8", ...corsHeaders } });
+    }
+
     // 0. Server icon (MCP serverInfo + favicon)
     if (url.pathname === "/favicon.svg") {
       return new Response("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"64\" height=\"64\"><rect width=\"24\" height=\"24\" rx=\"6\" fill=\"#05050a\"/><g fill=\"none\" stroke=\"#00ffcc\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4l6 2.2v4.5c0 3.6-2.5 6.4-6 7.3-3.5-.9-6-3.7-6-7.3V6.2z\"/><circle cx=\"12\" cy=\"11.5\" r=\"2.2\"/></g></svg>", {
@@ -385,6 +479,9 @@ export default {
                 }
                 const record = { value, category, updatedAt: new Date().toISOString() };
                 await store.set(key, record);
+                const month = new Date().toISOString().slice(0,7);
+                const u = (await store.get('usage_mois')) || { month, count: 0 };
+                await store.set('usage_mois', u.month === month ? { month, count: u.count + 1 } : { month, count: 1 });
                 return jsonRes({
                   jsonrpc, id,
                   result: { content: [{ type: "text", text: `Succès : Mémoire '${key}' enregistrée (catégorie: ${category}).` }] }
@@ -448,6 +545,9 @@ export default {
             if (!key || !value) return jsonRes({ success: false, error: "Missing key or value" }, 400);
             const record = { value, category, updatedAt: new Date().toISOString() };
             await store.set(key, record);
+                const month = new Date().toISOString().slice(0,7);
+                const u2 = (await store.get('usage_mois')) || { month, count: 0 };
+                await store.set('usage_mois', u2.month === month ? { month, count: u2.count + 1 } : { month, count: 1 });
             return jsonRes({ success: true, message: "Stored successfully", key, record });
           }
 
