@@ -290,17 +290,11 @@ export default {
     // 4. MCP JSON-RPC Endpoint (`/mcp`)
     if (url.pathname === "/mcp") {
       if (request.method === "GET") {
-        return jsonRes({
-          name: "mindguard-mcp",
-          version: "3.0.0",
-          protocol: "JSON-RPC 2.0 / SSE",
-          endpoints: {
-            mcp: "https://mindguard.chariowbusiness900.workers.dev/mcp",
-            sse: "https://mindguard.chariowbusiness900.workers.dev/sse",
-            memory: "https://mindguard.chariowbusiness900.workers.dev/memory"
-          },
-          status: "active"
-        });
+        // MCP Streamable HTTP: GET must return SSE stream or 405 (spec)
+        return new Response(JSON.stringify({
+          jsonrpc: "2.0", id: null,
+          error: { code: -32000, message: "SSE stream not offered. Use POST with JSON-RPC." }
+        }), { status: 405, headers: { "Content-Type": "application/json", ...corsHeaders } });
       }
 
       if (request.method === "POST") {
@@ -313,7 +307,7 @@ export default {
               return jsonRes({
                 jsonrpc, id,
                 result: {
-                  protocolVersion: "2024-11-05",
+                  protocolVersion: (params && params.protocolVersion) ? params.protocolVersion : "2024-11-05",
                   capabilities: { tools: { listChanged: true }, resources: {} },
                   serverInfo: { name: "mindguard-mcp", version: "3.0.0" }
                 }
@@ -414,6 +408,12 @@ export default {
 
               return jsonRes({ jsonrpc, id, error: { code: -32601, message: `Tool not found: ${name}` } });
             }
+
+            case "notifications/initialized":
+              return new Response(null, { status: 202, headers: corsHeaders });
+
+            case "ping":
+              return jsonRes({ jsonrpc, id, result: {} });
 
             default:
               return jsonRes({ jsonrpc, id, error: { code: -32601, message: `Method not found: ${method}` } });
