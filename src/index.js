@@ -84,9 +84,9 @@ export default {
         kvLatencyMs,
         usage,
         endpoints: {
-          mcp: "https://mindguard.chariowbusiness900.workers.dev/mcp",
-          sse: "https://mindguard.chariowbusiness900.workers.dev/sse",
-          memory: "https://mindguard.chariowbusiness900.workers.dev/memory"
+          mcp: "https://mindguard-mcp.chariowbusiness900.workers.dev/mcp",
+          sse: "https://mindguard-mcp.chariowbusiness900.workers.dev/sse",
+          memory: "https://mindguard-mcp.chariowbusiness900.workers.dev/memory"
         },
         time: new Date().toISOString()
       });
@@ -314,12 +314,12 @@ export default {
             <div class="card">
                 <h3>MCP Endpoint (JSON-RPC)</h3>
                 <p>Connect your LLMs and web agents directly to this link:</p>
-                <code class="endpoint-url">https://mindguard.chariowbusiness900.workers.dev/mcp</code>
+                <code class="endpoint-url">https://mindguard-mcp.chariowbusiness900.workers.dev/mcp</code>
             </div>
             <div class="card">
                 <h3>SSE Transport</h3>
                 <p>Real-time stream connection for modern MCP clients:</p>
-                <code class="endpoint-url">https://mindguard.chariowbusiness900.workers.dev/sse</code>
+                <code class="endpoint-url">https://mindguard-mcp.chariowbusiness900.workers.dev/sse</code>
             </div>
         </div>
 
@@ -377,7 +377,7 @@ export default {
       let timer;
       const stream = new ReadableStream({
         start(controller) {
-          controller.enqueue(encoder.encode(`event: endpoint\ndata: https://mindguard.chariowbusiness900.workers.dev/mcp\n\n`));
+          controller.enqueue(encoder.encode(`event: endpoint\ndata: https://mindguard-mcp.chariowbusiness900.workers.dev/mcp\n\n`));
           timer = setInterval(() => {
             try { controller.enqueue(encoder.encode(`event: ping\ndata: ${Date.now()}\n\n`)); } catch(e) { clearInterval(timer); }
           }, 15000);
@@ -415,7 +415,7 @@ export default {
                     name: "mindguard-mcp",
                     version: "3.0.0",
                     title: "MindGuard",
-                    icons: [{ src: "https://mindguard.chariowbusiness900.workers.dev/favicon.svg", mimeTypes: ["image/svg+xml"], sizes: ["64x64"] }]
+                    icons: [{ src: "https://mindguard-mcp.chariowbusiness900.workers.dev/favicon.svg", mimeTypes: ["image/svg+xml"], sizes: ["64x64"] }]
                   }
                 }
               });
