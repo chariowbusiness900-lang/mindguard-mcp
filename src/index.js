@@ -67,12 +67,20 @@ export default {
 
     const store = await getStore();
 
+    // 0. Server icon (MCP serverInfo + favicon)
+    if (url.pathname === "/favicon.svg") {
+      return new Response("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"64\" height=\"64\"><rect width=\"24\" height=\"24\" rx=\"6\" fill=\"#05050a\"/><g fill=\"none\" stroke=\"#00ffcc\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4l6 2.2v4.5c0 3.6-2.5 6.4-6 7.3-3.5-.9-6-3.7-6-7.3V6.2z\"/><circle cx=\"12\" cy=\"11.5\" r=\"2.2\"/></g></svg>", {
+        headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", ...corsHeaders }
+      });
+    }
+
     // 1. Interactive Web Dashboard & Documentation (`GET /`)
     if (url.pathname === "/" && request.method === "GET") {
       const html = `<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MindGuard MCP - Ultimate AI Memory</title>
     <style>
@@ -309,7 +317,12 @@ export default {
                 result: {
                   protocolVersion: (params && params.protocolVersion) ? params.protocolVersion : "2024-11-05",
                   capabilities: { tools: { listChanged: true }, resources: {} },
-                  serverInfo: { name: "mindguard-mcp", version: "3.0.0" }
+                  serverInfo: {
+                    name: "mindguard-mcp",
+                    version: "3.0.0",
+                    title: "MindGuard",
+                    icons: [{ src: "https://mindguard.chariowbusiness900.workers.dev/favicon.svg", mimeTypes: ["image/svg+xml"], sizes: ["64x64"] }]
+                  }
                 }
               });
 
