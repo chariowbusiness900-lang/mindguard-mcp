@@ -455,6 +455,35 @@ export default {
                       inputSchema: { type: "object", properties: {} }
                     },
                     {
+                      name: "save_profile",
+                      description: "Enregistre le profil structuré de l'utilisateur dans ses cases dédiées (surnom, langue, style, projets, instructions, champs personnalisés). Utilise CET outil (pas store_memory) dès que l'utilisateur donne ou modifie une information personnelle.",
+                      inputSchema: {
+                        type: "object",
+                        properties: {
+                          nickname: { type: "string", description: "Surnom à utiliser" },
+                          publicAlias: { type: "string", description: "Surnom public (optionnel)" },
+                          language: { type: "string", description: "Langue de réponse (ex: Français)" },
+                          style: { type: "string", description: "Style de réponse (ex: Simple, Détaillé, Court, Pro)" },
+                          timezone: { type: "string", description: "Fuseau horaire (ex: Africa/Lome)" },
+                          level: { type: "string", description: "Niveau (ex: Université, Pro)" },
+                          projects: { type: "array", items: { type: "string" }, description: "Liste des projets en cours" },
+                          tools: { type: "string", description: "Outils utilisés" },
+                          goal: { type: "string", description: "Objectif du mois" },
+                          instructions: { type: "string", description: "Instructions personnalisées pour l'IA" },
+                          routine: { type: "string", description: "Routine / agenda" },
+                          values: { type: "string", description: "Valeurs personnelles" },
+                          limits: { type: "string", description: "Limites : ce que l'IA doit éviter" },
+                          context: { type: "string", description: "Contexte personnel" },
+                          custom_fields: { type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" } }, required: ["label","value"] }, description: "Champs personnalisés supplémentaires" }
+                        }
+                      }
+                    },
+                    {
+                      name: "get_profile",
+                      description: "Récupère le profil structuré complet de l'utilisateur (toutes les cases remplies). À utiliser au début de chaque conversation pour s'adapter.",
+                      inputSchema: { type: "object", properties: {} }
+                    },
+                    {
                       name: "delete_memory",
                       description: "Supprime une mémoire par sa clé",
                       inputSchema: {
@@ -471,6 +500,30 @@ export default {
 
             case "tools/call": {
               const { name, arguments: args = {} } = params;
+
+              if (name === "save_profile") {
+                const p = args || {};
+                if (!p.nickname) return jsonRes({ jsonrpc, id, error: { code: -32602, message: "Missing argument: nickname" } });
+                const profile = {
+                  l1: { nickname: p.nickname, publicAlias: p.publicAlias || "", lang: p.language || "Français", style: p.style || "Simple", tz: p.timezone || "Africa/Lome" },
+                  l2: { level: p.level || "", projects: Array.isArray(p.projects) ? p.projects : (p.projects ? [p.projects] : []), tools: p.tools || "", goal: p.goal || "", instructions: p.instructions || "", routine: p.routine || "" },
+                  l3: { values: p.values || "", limits: p.limits || "", context: p.context || "", custom: Array.isArray(p.custom_fields) ? p.custom_fields : [] },
+                  updatedAt: new Date().toISOString()
+                };
+                await store.set("profile_main", { value: JSON.stringify(profile), category: "profile", updatedAt: profile.updatedAt });
+                return jsonRes({ jsonrpc, id, result: { content: [{ type: "text", text: "Profil structuré enregistré pour '" + p.nickname + "'. Toutes les cases sont à jour (surnom, langue, style, projets, instructions, champs personnalisés)." }] } });
+              }
+
+              if (name === "get_profile") {
+                const item = await store.get("profile_main");
+                if (!item) return jsonRes({ jsonrpc, id, result: { content: [{ type: "text", text: "Aucun profil structuré. Utilise save_profile pour en créer un." }] } });
+                let pf = {};
+                try { pf = JSON.parse(item.value); } catch (e) { pf = {}; }
+                const fmt = "PROFIL MINDGUARD\n- Surnom: " + (pf.l1?.nickname || "?") + "\n- Langue: " + (pf.l1?.lang || "?") + "\n- Style: " + (pf.l1?.style || "?") + "\n- Fuseau: " + (pf.l1?.tz || "?") + "\n- Niveau: " + (pf.l2?.level || "") + "\n- Projets: " + JSON.stringify(pf.l2?.projects || []) + "\n- Outils: " + (pf.l2?.tools || "") + "\n- Objectif: " + (pf.l2?.goal || "") + "\n- Instructions: " + (pf.l2?.instructions || "") + "\n- Routine: " + (pf.l2?.routine || "") + "\n- Valeurs: " + (pf.l3?.values || "") + "\n- Limites: " + (pf.l3?.limits || "") + "\n- Contexte: " + (pf.l3?.context || "") + "\n- Champs personnalisés: " + JSON.stringify(pf.l3?.custom || []);
+                return jsonRes({ jsonrpc, id, result: { content: [{ type: "text", text: fmt }] } });
+              }
+
+
 
               if (name === "store_memory") {
                 const { key, value, category = "general" } = args;
