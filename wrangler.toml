@@ -4,3 +4,7 @@ compatibility_date = "2024-03-20"
 
 [vars]
 ENVIRONMENT = "production"
+
+[[kv_namespaces]]
+binding = "MINDGUARD_KV"
+id = "dbe5cfa6110d4bfdae7faae8a01eb4c7"
